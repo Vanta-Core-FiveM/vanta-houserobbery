@@ -20,6 +20,10 @@ local Translations = {
         ['hsearch'] = 'Searching..',
         ['hsempty'] = 'Empty..',
     },
+    target = {
+        ['enter'] = 'Enter house',
+        ['leave'] = 'Leave house',
+    },
     progress = {
         ['cancel_hint'] = 'X to cancel',
     },

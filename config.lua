@@ -1,5 +1,8 @@
 Config = {}
 
+-- vanta-target on the doors and cupboards; the [E] prompts are used when it's off (UseTarget false) or missing
+Config.UseTarget = GetConvar('UseTarget', 'true') ~= 'false' and GetResourceState('vanta-target') ~= 'missing'
+
 Config.PoliceOnDutyRequired = 0          -- police on duty needed to break into a house (counted on the server)
 Config.PoliceJob = 'police'
 Config.ChanceToAlertPolice = 0.20        -- chance a break-in alerts the police

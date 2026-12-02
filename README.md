@@ -10,6 +10,9 @@ House robberies for [Vanta Core](https://github.com/Vanta-Core-FiveM/vanta-core)
   thermite, crypto sticks, food, a golf club or a combat pistol...). Fingerprints are left without gloves.
 - **Police:** `Config.PoliceOnDutyRequired` police on duty (0 by default), and a 20% chance per break-in to alert
   them, at most once per house while it's open.
+- **vanta-target:** entering an open house, leaving it and searching the cupboards are target options (the inside
+  ones are added when you go in and removed when you leave). With `setr UseTarget false` or without vanta-target,
+  the `[E]` prompts are used instead. Picking the door is still done by using the lockpick item.
 - The house config is a list of front doors plus one shared furniture layout per tier, instead of the same ten
   cupboards copied into every house.
 

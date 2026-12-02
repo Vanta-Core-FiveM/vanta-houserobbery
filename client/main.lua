@@ -7,6 +7,7 @@ local busySpots = {}   -- [house] = { [index] = true } someone is searching it
 local current = nil    -- the house we're inside
 local interior = nil   -- { objects, offsets } from the interior resource
 local busy = false
+local addInsideTargets, removeInsideTargets -- vanta-target zones inside the interior (defined below search)
 
 local function refresh()
     Core.Functions.TriggerCallback('vanta-houserobbery:server:Status', function(list) open = list or {} end)
@@ -96,12 +97,14 @@ RegisterNetEvent('vanta-houserobbery:client:Enter', function(name)
     if not data then return TriggerServerEvent('vanta-houserobbery:server:Leave') end
     interior = { objects = data[1], offsets = data[2] }
     current = name
+    addInsideTargets(name)
     Wait(500)
     TriggerEvent('vanta-weathersync:client:DisableSync')
 end)
 
 RegisterNetEvent('vanta-houserobbery:client:Leave', function(name)
     if current ~= name then return end
+    removeInsideTargets()
     local ped = PlayerPedId()
     doorAnim()
     Wait(250)
@@ -148,6 +151,73 @@ local function search(index)
     busy = false
 end
 
+-- ── vanta-target ───────────────────────────────────────────────────────────
+-- Same events/callbacks as the [E] prompts below; canInteract mirrors their conditions (the server checks again).
+
+local insideZones = {}
+
+local function spotFree(i)
+    return not busy and current ~= nil and not (open[current] and open[current][i])
+        and not (busySpots[current] and busySpots[current][i])
+end
+
+function addInsideTargets(name)
+    if not Config.UseTarget or not interior then return end
+    removeInsideTargets()
+    local origin = interiorOrigin(name)
+    local exit = interior.offsets and interior.offsets.exit
+    if exit then
+        local pos = vector3(origin.x + exit.x, origin.y + exit.y, origin.z + exit.z)
+        insideZones[#insideZones + 1] = 'houserobbery_exit'
+        exports['vanta-target']:AddCircleZone('houserobbery_exit', pos, 1.0, { name = 'houserobbery_exit', debugPoly = false }, {
+            options = { {
+                icon = 'fas fa-door-open',
+                label = Lang:t('target.leave'),
+                canInteract = function() return not busy and current == name end,
+                action = function() TriggerServerEvent('vanta-houserobbery:server:Leave') end,
+            } },
+            distance = 1.5,
+        })
+    end
+    for i, spot in ipairs(Config.Furniture[Config.Houses[name].tier] or {}) do
+        local zone = 'houserobbery_spot_' .. i
+        insideZones[#insideZones + 1] = zone
+        exports['vanta-target']:AddCircleZone(zone, origin + spot.coords, 0.6, { name = zone, debugPoly = false }, {
+            options = { {
+                icon = 'fas fa-magnifying-glass',
+                label = Lang:t('searching.' .. spot.label),
+                canInteract = function() return spotFree(i) end,
+                action = function() CreateThread(function() search(i) end) end,
+            } },
+            distance = Config.Search.Distance,
+        })
+    end
+end
+
+function removeInsideTargets()
+    if not Config.UseTarget then return end
+    for _, zone in ipairs(insideZones) do exports['vanta-target']:RemoveZone(zone) end
+    insideZones = {}
+end
+
+-- Front doors: "Enter house" once a house is open (the lockpick itself still comes from using the item)
+CreateThread(function()
+    if not Config.UseTarget then return end
+    while GetResourceState('vanta-target') ~= 'started' do Wait(100) end
+    for name, house in pairs(Config.Houses) do
+        local zone = 'houserobbery_door_' .. name
+        exports['vanta-target']:AddCircleZone(zone, house.coords.xyz, 1.0, { name = zone, debugPoly = false }, {
+            options = { {
+                icon = 'fas fa-door-open',
+                label = Lang:t('target.enter'),
+                canInteract = function() return not busy and not current and open[name] ~= nil end,
+                action = function() TriggerServerEvent('vanta-houserobbery:server:Enter', name) end,
+            } },
+            distance = Config.Lockpick.Distance,
+        })
+    end
+end)
+
 -- ── Prompts ────────────────────────────────────────────────────────────────
 
 local requiredItems = nil
@@ -175,10 +245,12 @@ CreateThread(function()
             if not current then
                 local name = nearestDoor(Config.Lockpick.Distance)
                 if name and open[name] then
-                    sleep = 0
                     showRequired(false)
-                    Util.DrawText3D(Config.Houses[name].coords.xyz, Lang:t('info.henter'))
-                    if IsControlJustPressed(0, 38) and not busy then TriggerServerEvent('vanta-houserobbery:server:Enter', name) end
+                    if not Config.UseTarget then
+                        sleep = 0
+                        Util.DrawText3D(Config.Houses[name].coords.xyz, Lang:t('info.henter'))
+                        if IsControlJustPressed(0, 38) and not busy then TriggerServerEvent('vanta-houserobbery:server:Enter', name) end
+                    end
                 else
                     showRequired(name ~= nil)
                 end
@@ -186,7 +258,7 @@ CreateThread(function()
                 sleep = 0
                 local origin = interiorOrigin(current)
                 local exit = interior.offsets and interior.offsets.exit
-                if exit then
+                if exit and not Config.UseTarget then
                     local pos = vector3(origin.x + exit.x, origin.y + exit.y, origin.z + exit.z)
                     if #(here - pos) < 1.5 then
                         Util.DrawText3D(pos, Lang:t('info.hleave'))
@@ -201,7 +273,7 @@ CreateThread(function()
                             Util.DrawText3D(pos, Lang:t('info.hsempty'))
                         elseif busySpots[current] and busySpots[current][i] then
                             Util.DrawText3D(pos, Lang:t('info.hsearch'))
-                        else
+                        elseif not Config.UseTarget then -- with target the eye offers the search instead
                             Util.DrawText3D(pos, Lang:t('info.aint') .. Lang:t('searching.' .. spot.label))
                             if IsControlJustReleased(0, 38) and not busy then CreateThread(function() search(i) end) end
                         end
@@ -216,7 +288,11 @@ end)
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     if requiredShown then TriggerEvent('vanta-inventory:client:requiredItems', requiredItems, false) end
+    if Config.UseTarget and GetResourceState('vanta-target') == 'started' then
+        for house in pairs(Config.Houses) do exports['vanta-target']:RemoveZone('houserobbery_door_' .. house) end
+    end
     if current then
+        removeInsideTargets()
         FreezeEntityPosition(PlayerPedId(), false)
         local door = Config.Houses[current].coords
         if interior and GetResourceState(Config.InteriorResource) == 'started' then
