@@ -6,7 +6,8 @@ local Translations = {
         ['process_cancelled'] = 'Process Canceled..',
         ['didnt_work'] = 'It did not work..',
         ['emty_box'] = 'The Box Is Empty..',
-        ['not_allowed_time'] = "You can't do that at this time of day."
+        ['not_allowed_time'] = "You can't do that at this time of day.",
+        ['no_interior'] = 'The house interior is not available right now.',
     },
     success = {
         ['worked'] = 'It worked!',
@@ -18,6 +19,9 @@ local Translations = {
         ['aint'] = '~g~E~w~ - ',
         ['hsearch'] = 'Searching..',
         ['hsempty'] = 'Empty..',
+    },
+    progress = {
+        ['cancel_hint'] = 'X to cancel',
     },
     searching = {
         ['search_bcabinet'] = 'Search Bedside Cabinet',
