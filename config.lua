@@ -27,7 +27,7 @@ Config.Search = {
 
 -- The robbery interior: spawned this far under the house by the interior resource (qb-interior's
 -- CreateHouseRobbery / DespawnInterior exports).
-Config.InteriorResource = 'qb-interior'
+Config.InteriorResource = 'vanta-interior'
 Config.MinZOffset = 45
 
 Config.Rewards = {
